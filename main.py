@@ -1,4 +1,4 @@
-"""Entry point for hosts that run `uvicorn main:app` or `python main.py` (Railway, Render, Heroku-style)."""
+"""Entry point for hosts that run `uvicorn main:app` or `python main.py`."""
 import os
 
 from app.main import app  # noqa: F401  (exposed for `uvicorn main:app`)
