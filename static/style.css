@@ -63,3 +63,4 @@ svg.ch{width:100%;height:auto;display:block;overflow:visible}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 @media(max-width:640px){.row{flex-direction:column}.opts{grid-template-columns:1fr}.btn{width:100%}.item{padding:12px}.btn.sm{width:auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.item .t b .badge{display:inline-block;overflow:visible;font-size:12px;color:#fecaca}

@@ -13,7 +13,7 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import analytics, security
+from . import admin, analytics, security
 from .db import Click, Link, Report, SessionLocal, init_db, utcnow
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
@@ -24,6 +24,7 @@ REPORTS_TO_DISABLE = 3
 limiter = security.RateLimiter()
 app = FastAPI(title="Trimly", docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json")
 init_db()
+app.include_router(admin.router)
 
 
 def get_db():

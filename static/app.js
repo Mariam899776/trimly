@@ -161,12 +161,58 @@ async function stats(code, tokenFromUrl) {
   timer = setInterval(() => render(false), 10000);
 }
 
+
+/* ---------- Admin ---------- */
+const adminTok = { get: () => sessionStorage.getItem("trimly.admin"), set: t => sessionStorage.setItem("trimly.admin", t), clear: () => sessionStorage.removeItem("trimly.admin") };
+const adminApi = (path, opts = {}) => api("/api/admin" + path, { ...opts, headers: { ...(opts.headers || {}), authorization: "Bearer " + adminTok.get() } });
+
+async function adminPage() {
+  if (adminTok.get()) {
+    try { await adminDashboard(""); return; } catch (e) { adminTok.clear(); }
+  }
+  const st = await api("/api/admin/status").catch(() => ({ configured: true }));
+  const err = h("p", { class: "err" });
+  const pw = h("input", { type: "password", placeholder: st.configured ? "Admin password" : "Choose an admin password (8+ characters)", "aria-label": "Password", autocomplete: st.configured ? "current-password" : "new-password" });
+  const form = h("form", { class: "card form", style: "max-width:460px;margin-top:40px", onsubmit: async e => {
+    e.preventDefault(); err.textContent = "";
+    try {
+      const d = await api(st.configured ? "/api/admin/login" : "/api/admin/setup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: pw.value }) });
+      adminTok.set(d.token); adminDashboard("");
+    } catch (ex) { err.textContent = ex.message; }
+  } },
+    h("h2", { style: "margin:0 0 6px" }, st.configured ? "Admin login" : "Set up admin access"),
+    h("p", { style: "color:var(--mut);margin:0 0 16px;font-size:14px" }, st.configured ? "Enter your password to manage links." : "First visit: the password you choose now becomes the admin password."),
+    pw, h("div", { style: "height:12px" }), h("button", { class: "btn", type: "submit" }, st.configured ? "Log in" : "Create password"), err);
+  app.replaceChildren(form);
+}
+
+async function adminDashboard(q) {
+  const d = await adminApi("/overview?q=" + encodeURIComponent(q));
+  const kpi = (l, v) => h("div", { class: "card kpi" }, h("small", {}, l), h("div", {}, fmt(v)));
+  const act = (label, cls, fn) => h("button", { class: "btn sm " + cls, onclick: async () => { try { await fn(); adminDashboard(search.value); } catch (ex) { toast(ex.message); } } }, label);
+  const search = h("input", { type: "search", placeholder: "Search code or URL", value: q, "aria-label": "Search links", style: "max-width:320px" });
+  search.addEventListener("keydown", e => { if (e.key === "Enter") adminDashboard(search.value); });
+  const rows = d.links.map(l => h("div", { class: "item", style: "cursor:default" },
+    h("div", { class: "t" },
+      h("b", {}, "/" + l.code, l.disabled ? h("span", { class: "badge" }, l.reason || "disabled") : "", l.reports ? h("span", { class: "badge" }, l.reports + " report" + (l.reports > 1 ? "s" : "")) : ""),
+      h("span", {}, l.url)),
+    h("span", { class: "pill" }, fmt(l.clicks) + " clicks"),
+    l.disabled ? act("Enable", "ghost", () => adminApi(`/links/${l.code}/enable`, { method: "POST" })) : act("Disable", "ghost", () => adminApi(`/links/${l.code}/disable`, { method: "POST" })),
+    act("Delete", "danger", async () => { if (confirm(`Delete /${l.code} and its analytics?`)) await adminApi(`/links/${l.code}`, { method: "DELETE" }); })));
+  app.replaceChildren(
+    h("div", { class: "sec-h" }, h("h2", {}, "Admin"), h("button", { class: "btn sm ghost", onclick: () => { adminTok.clear(); adminPage(); } }, "Log out")),
+    h("div", { class: "kpis" }, kpi("Links", d.totals.links), kpi("Human clicks", d.totals.clicks), kpi("Reports", d.totals.reports), kpi("Disabled", d.totals.disabled)),
+    h("div", { class: "row", style: "margin:18px 0" }, search, h("button", { class: "btn sm", onclick: () => adminDashboard(search.value) }, "Search")),
+    rows.length ? h("div", { class: "list" }, rows) : h("div", { class: "card empty" }, "No links found."));
+}
+
 /* ---------- Router ---------- */
 function route() {
   clearInterval(timer);
   const [, a, b, c] = location.hash.split("/");
   document.querySelectorAll("nav a").forEach(n => n.classList.remove("on"));
   if (a === "s" && b) { stats(decodeURIComponent(b), c); }
+  else if (a === "admin") { adminPage(); }
   else if (a === "links") { $("#nav-links").classList.add("on"); myLinks(); }
   else { $("#nav-home").classList.add("on"); home(); }
   window.scrollTo(0, 0);

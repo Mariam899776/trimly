@@ -16,7 +16,10 @@ A URL shortener with click analytics, charts and abuse protection. Python (FastA
 - **Privacy**: visitor IPs are never stored. Unique visitors are counted with a salted hash that rotates daily.
 - **Abuse protection** (see below).
 - **Manage keys instead of accounts**: the creator gets a secret key (kept in the browser's local storage and in a private analytics link). Only that key can view stats or delete the link.
+- **Admin page** at `/#/admin`: the first password you enter becomes the admin password (PBKDF2-hashed, 200k iterations), then sessions use signed 8-hour tokens and login attempts are rate limited. See all links and totals, search, disable/enable links, delete links and their data.
 - Fully documented API at `/api/docs` (OpenAPI).
+
+![Admin page](docs/admin.png)
 
 ## Abuse protection
 
@@ -56,7 +59,7 @@ Design decisions and trade-offs:
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q                      # 39 tests
+python -m pytest -q                      # 44 tests
 python scripts/seed_demo.py              # optional: demo link with 30 days of fake clicks
 python -m uvicorn app.main:app --reload  # http://localhost:8000
 ```
@@ -77,13 +80,14 @@ curl -X POST $HOST/api/report -H 'content-type: application/json' -d '{"code":"d
 
 ## Tests
 
-39 automated tests (pytest) run on every push with GitHub Actions: URL validation (including 18 hostile inputs), aliases, rate limiting, UA parsing, click recording, bot separation, token checks, expiry, report-based disabling, and the concurrent click-limit guarantee.
+44 automated tests (pytest) run on every push with GitHub Actions: URL validation (including 18 hostile inputs), aliases, rate limiting, UA parsing, click recording, bot separation, token checks, expiry, report-based disabling, and the concurrent click-limit guarantee.
 
 ## Project layout
 
 ```
 app/main.py        routes and redirect logic
 app/security.py    URL validation, reserved aliases, rate limiter
+app/admin.py       admin password, signed sessions, moderation endpoints
 app/analytics.py   user-agent parsing, anonymous visitor ids, stats aggregation
 app/db.py          SQLAlchemy models and engine setup
 static/            single-page frontend (no build step)

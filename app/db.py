@@ -51,6 +51,12 @@ class Report(Base):
     ts = Column(DateTime, default=utcnow, nullable=False)
 
 
+class Setting(Base):
+    __tablename__ = "settings"
+    key = Column(String(40), primary_key=True)
+    value = Column(String(400), nullable=False)
+
+
 def make_engine(url: str | None = None):
     url = url or os.environ.get("DATABASE_URL", "sqlite:///trimly.db")
     if url.startswith("postgres://"):

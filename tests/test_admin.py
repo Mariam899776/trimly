@@ -1,0 +1,57 @@
+import pytest
+from app.db import Setting, SessionLocal
+
+
+@pytest.fixture(autouse=True)
+def fresh_admin():
+    with SessionLocal() as db:
+        db.query(Setting).delete()
+        db.commit()
+
+
+def auth(tok):
+    return {"authorization": f"Bearer {tok}"}
+
+
+def test_first_run_sets_password_once(client):
+    assert client.get("/api/admin/status").json() == {"configured": False}
+    assert client.post("/api/admin/setup", json={"password": "short"}).status_code == 422
+    r = client.post("/api/admin/setup", json={"password": "correct horse"})
+    assert r.status_code == 200 and r.json()["token"]
+    assert client.get("/api/admin/status").json() == {"configured": True}
+    assert client.post("/api/admin/setup", json={"password": "attacker pw 1"}).status_code == 409
+
+
+def test_login_and_protection(client):
+    client.post("/api/admin/setup", json={"password": "correct horse"})
+    assert client.get("/api/admin/overview").status_code == 401
+    assert client.get("/api/admin/overview", headers=auth("garbage")).status_code == 401
+    assert client.post("/api/admin/login", json={"password": "wrong"}).status_code == 401
+    tok = client.post("/api/admin/login", json={"password": "correct horse"}).json()["token"]
+    assert client.get("/api/admin/overview", headers=auth(tok)).status_code == 200
+
+
+def test_login_rate_limited(client):
+    client.post("/api/admin/setup", json={"password": "correct horse"})
+    codes = [client.post("/api/admin/login", json={"password": "bad"}).status_code for _ in range(12)]
+    assert codes[:9].count(401) == 9 and 429 in codes
+
+
+def test_moderation_flow(client, make):
+    tok = client.post("/api/admin/setup", json={"password": "correct horse"}).json()["token"]
+    link = make("https://example.com/x")
+    ov = client.get("/api/admin/overview", headers=auth(tok)).json()
+    assert any(l["code"] == link["code"] for l in ov["links"]) and ov["totals"]["links"] >= 1
+    assert client.post(f"/api/admin/links/{link['code']}/disable", headers=auth(tok)).status_code == 200
+    assert client.get("/" + link["code"]).status_code == 451
+    assert client.post(f"/api/admin/links/{link['code']}/enable", headers=auth(tok)).status_code == 200
+    assert client.get("/" + link["code"]).status_code == 302
+    assert client.delete(f"/api/admin/links/{link['code']}", headers=auth(tok)).status_code == 200
+    assert client.get("/" + link["code"]).status_code == 404
+    assert client.post("/api/admin/links/nope/disable", headers=auth(tok)).status_code == 404
+
+
+def test_moderation_requires_login(client, make):
+    link = make()
+    assert client.post(f"/api/admin/links/{link['code']}/disable").status_code == 401
+    assert client.delete(f"/api/admin/links/{link['code']}").status_code == 401
