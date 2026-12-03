@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trimly: short links with real analytics</title>
+<meta name="description" content="Shorten links, track clicks, see where your traffic comes from.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%236c7bff'/><path d='M9 17l5 5 9-12' stroke='white' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="glow g1"></div><div class="glow g2"></div>
+<header class="top">
+  <a class="brand" href="#/"><span class="logo">✓</span> Trimly</a>
+  <nav><a href="#/" id="nav-home">Shorten</a><a href="#/links" id="nav-links">My links</a><a href="/api/docs" target="_blank" rel="noopener">API</a></nav>
+</header>
+<main id="app" aria-live="polite"></main>
+<footer>Built with FastAPI, PostgreSQL and vanilla JS · Links are rate limited and checked against abuse rules</footer>
+<div id="toast" role="status"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
